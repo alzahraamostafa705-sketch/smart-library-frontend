@@ -1,104 +1,156 @@
 import { useState } from "react";
+import { createBook } from "../services/api";
 
-export default function AddBook({ onAddBook }) {
+export default function AddBook({ user, onBookCreated }) {
     const [title, setTitle] = useState("");
     const [author, setAuthor] = useState("");
-    const [category, setCategory] = useState("Computer Science");
+    const [category, setCategory] = useState("");
     const [copies, setCopies] = useState(1);
     const [description, setDescription] = useState("");
-    const [coverUrl, setCoverUrl] = useState("");
-    const [message, setMessage] = useState("");
+    const [coverFile, setCoverFile] = useState(null);
+    const [previewUrl, setPreviewUrl] = useState("");
+    const [error, setError] = useState("");
+    const [success, setSuccess] = useState("");
+    const [loading, setLoading] = useState(false);
 
-    const handleImageChange = (e) => {
+    if (user?.role !== "Librarian") {
+        return (
+            <div style={{ padding: "20px" }}>
+                <h2>Add New Book</h2>
+                <p style={{ color: "red" }}>Access restricted to Librarian accounts only.</p>
+            </div>
+        );
+    }
+
+    const handleFileChange = (e) => {
         const file = e.target.files?.[0];
-        if (file) {
-            const previewUrl = URL.createObjectURL(file);
-            setCoverUrl(previewUrl);
+        if (!file) {
+            setCoverFile(null);
+            setPreviewUrl("");
+            return;
         }
+
+        if (file.size > 2 * 1024 * 1024) {
+            setError("Cover image must be 2 MB or smaller.");
+            return;
+        }
+
+        setError("");
+        setCoverFile(file);
+        setPreviewUrl(URL.createObjectURL(file));
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        if (!title.trim() || !author.trim()) return;
+        setError("");
+        setSuccess("");
 
-        const newBook = {
-            id: Date.now(),
-            title: title.trim(),
-            author: author.trim(),
-            category: category.trim() || "General",
-            copies: Number(copies) || 1,
-            available: Number(copies) > 0,
-            description: description.trim() || "Library catalog item.",
-            coverUrl: coverUrl || "https://via.placeholder.com/150x210?text=Book+Cover"
-        };
-
-        if (onAddBook) {
-            onAddBook(newBook);
+        if (!title.trim() || !author.trim()) {
+            setError("Please enter book title and author.");
+            return;
         }
 
-        setTitle("");
-        setAuthor("");
-        setCopies(1);
-        setDescription("");
-        setCoverUrl("");
-        setMessage("Book added to catalog.");
+        setLoading(true);
+        try {
+            let payload;
+            if (coverFile) {
+                const formData = new FormData();
+                formData.append("title", title.trim());
+                formData.append("author", author.trim());
+                formData.append("category", category.trim() || "General");
+                formData.append("copies", String(Number(copies) >= 0 ? Number(copies) : 1));
+                formData.append("description", description.trim());
+                formData.append("cover", coverFile);
+                payload = formData;
+            } else {
+                payload = {
+                    title: title.trim(),
+                    author: author.trim(),
+                    category: category.trim() || "General",
+                    copies: Number(copies) >= 0 ? Number(copies) : 1,
+                    description: description.trim(),
+                };
+            }
+
+            const created = await createBook(payload);
+            const createdBook = created.book || created;
+            if (onBookCreated) {
+                onBookCreated(createdBook);
+            }
+
+            setTitle("");
+            setAuthor("");
+            setCategory("");
+            setCopies(1);
+            setDescription("");
+            setCoverFile(null);
+            setPreviewUrl("");
+            setSuccess("Book added successfully.");
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
         <div style={{ padding: "20px", maxWidth: "460px" }}>
             <h2>Add New Book</h2>
-            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <form
+                onSubmit={handleSubmit}
+                style={{ display: "flex", flexDirection: "column", gap: "10px" }}
+            >
                 <input
                     type="text"
                     placeholder="Book Title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    required
                 />
                 <input
                     type="text"
                     placeholder="Author Name"
                     value={author}
                     onChange={(e) => setAuthor(e.target.value)}
-                    required
                 />
                 <input
                     type="text"
-                    placeholder="Category"
+                    placeholder="Category (e.g. Programming, Math)"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                 />
                 <input
                     type="number"
                     min="0"
-                    placeholder="Copies"
+                    placeholder="Number of Copies"
                     value={copies}
                     onChange={(e) => setCopies(e.target.value)}
                 />
                 <textarea
-                    placeholder="Description"
+                    placeholder="Short Description"
+                    rows="3"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    rows={3}
                 />
-
                 <label>
-                    Upload Book Cover Image:
-                    <input type="file" accept="image/*" onChange={handleImageChange} style={{ display: "block", marginTop: "6px" }} />
+                    Cover Image (max 2 MB):{" "}
+                    <input type="file" accept="image/*" onChange={handleFileChange} />
                 </label>
 
-                {coverUrl && (
+                {previewUrl && (
                     <img
-                        src={coverUrl}
-                        alt="Cover Preview"
-                        style={{ width: "120px", height: "170px", objectFit: "cover", border: "1px solid #ccc" }}
+                        src={previewUrl}
+                        alt="Cover preview"
+                        style={{ width: "110px", height: "145px", objectFit: "cover" }}
                     />
                 )}
 
-                <button type="submit">Save Book</button>
+                <button type="submit" disabled={loading}>
+                    {loading ? "Saving Book..." : "Save Book"}
+                </button>
             </form>
 
-            {message && <p style={{ color: "green", marginTop: "10px" }}>{message}</p>}
+            {error && <p style={{ color: "red", marginTop: "10px" }}>{error}</p>}
+            {success && <p style={{ color: "green", marginTop: "10px" }}>{success}</p>}
         </div>
     );
 }

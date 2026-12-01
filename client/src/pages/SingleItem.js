@@ -1,113 +1,143 @@
-import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import {
+    fetchBookById,
+    fetchBookReviews,
+    addBookReview,
+    getBookCoverSrc,
+} from "../services/api";
 
-export default function SingleItem({ books, onAddToCart }) {
+export default function SingleItem({ onAddToCart }) {
     const { id } = useParams();
-    const book = books.find((b) => String(b.id) === String(id));
-
-    const [reviews, setReviews] = useState([
-        { id: 1, reviewer: "Academic Reviewer", rating: 5, comment: "Clear structure and very helpful reference." }
-    ]);
-    const [reviewer, setReviewer] = useState("");
+    const [book, setBook] = useState(null);
+    const [reviews, setReviews] = useState([]);
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState("");
-    const [cartNotice, setCartNotice] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [reviewError, setReviewError] = useState("");
+    const [reviewSuccess, setReviewSuccess] = useState("");
 
-    if (!book) {
-        return (
-            <div style={{ padding: "20px" }}>
-                <h2>Book Not Found</h2>
-                <Link to="/books">Back to Books Catalog</Link>
-            </div>
-        );
-    }
+    useEffect(() => {
+        let active = true;
+        setLoading(true);
+        setError("");
 
-    const handleAddReview = (e) => {
-        e.preventDefault();
-        if (!comment.trim()) return;
+        Promise.all([fetchBookById(id), fetchBookReviews(id)])
+            .then(([bookData, reviewsData]) => {
+                if (!active) return;
+                setBook(bookData.book || bookData);
+                const list = Array.isArray(reviewsData) ? reviewsData : reviewsData.reviews || [];
+                setReviews(list);
+            })
+            .catch((err) => {
+                if (active) setError(err.message);
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
 
-        const newReview = {
-            id: Date.now(),
-            reviewer: reviewer.trim() || "Student",
-            rating: Number(rating),
-            comment: comment.trim()
+        return () => {
+            active = false;
         };
+    }, [id]);
 
-        setReviews([newReview, ...reviews]);
-        setReviewer("");
-        setRating(5);
-        setComment("");
-    };
+    const handleReviewSubmit = async (e) => {
+        e.preventDefault();
+        setReviewError("");
+        setReviewSuccess("");
 
-    const handleAddToCart = () => {
-        if (onAddToCart) {
-            onAddToCart(book);
-            setCartNotice("Added to reservation basket.");
+        if (!comment.trim()) {
+            setReviewError("Please write a review comment.");
+            return;
+        }
+
+        try {
+            const created = await addBookReview(id, {
+                rating: Number(rating),
+                comment: comment.trim(),
+            });
+            const newReview = created.review || created;
+            setReviews((prev) => [newReview, ...prev]);
+            setComment("");
+            setRating(5);
+            setReviewSuccess("Review submitted.");
+        } catch (err) {
+            setReviewError(err.message);
         }
     };
 
+    if (loading) return <p style={{ padding: "20px" }}>Loading book details...</p>;
+    if (error) return <p style={{ padding: "20px", color: "red" }}>{error}</p>;
+    if (!book) return <p style={{ padding: "20px" }}>Book not found.</p>;
+
     return (
-        <div style={{ padding: "20px", maxWidth: "680px" }}>
-            <Link to="/books">Back to Books</Link>
+        <div style={{ padding: "20px", maxWidth: "600px" }}>
+            {book.coverUrl && (
+                <img
+                    src={getBookCoverSrc(book.coverUrl)}
+                    alt={book.title}
+                    style={{ width: "120px", height: "160px", objectFit: "cover", marginBottom: "10px" }}
+                />
+            )}
+            <h2>{book.title}</h2>
+            <p><strong>Author:</strong> {book.author}</p>
+            <p><strong>Category:</strong> {book.category}</p>
+            <p><strong>Available Copies:</strong> {book.copies}</p>
+            <p><strong>Description:</strong> {book.description || "No description available."}</p>
 
-            <div style={{ display: "flex", gap: "20px", marginTop: "15px", flexWrap: "wrap" }}>
-                {book.coverUrl && (
-                    <img
-                        src={book.coverUrl}
-                        alt={book.title}
-                        style={{ width: "150px", height: "210px", objectFit: "cover", border: "1px solid #ccc" }}
-                    />
-                )}
-
-                <div>
-                    <h2>{book.title}</h2>
-                    <p><strong>Author:</strong> {book.author}</p>
-                    <p><strong>Category:</strong> {book.category}</p>
-                    <p><strong>Available Copies:</strong> {book.copies}</p>
-                    <p><strong>Status:</strong> {book.copies > 0 ? "Available" : "Out of Stock"}</p>
-                    <p><strong>Description:</strong> {book.description}</p>
-
-                    <button onClick={handleAddToCart} disabled={book.copies <= 0}>
-                        Add to Reservation Cart
-                    </button>
-                    {cartNotice && <p style={{ color: "green", marginTop: "8px" }}>{cartNotice}</p>}
-                </div>
-            </div>
+            <button
+                onClick={() => onAddToCart && onAddToCart(book)}
+                disabled={book.copies <= 0}
+                style={{ marginTop: "10px" }}
+            >
+                {book.copies > 0 ? "Add to Reservation Cart" : "Out of Stock"}
+            </button>
 
             <hr style={{ margin: "24px 0" }} />
 
-            <h3>Reviews & Ratings</h3>
-            <form onSubmit={handleAddReview} style={{ display: "flex", flexDirection: "column", gap: "8px", maxWidth: "420px" }}>
-                <input
-                    type="text"
-                    placeholder="Your Name (optional)"
-                    value={reviewer}
-                    onChange={(e) => setReviewer(e.target.value)}
-                />
-                <select value={rating} onChange={(e) => setRating(e.target.value)}>
-                    <option value={5}>5 Stars</option>
-                    <option value={4}>4 Stars</option>
-                    <option value={3}>3 Stars</option>
-                    <option value={2}>2 Stars</option>
-                    <option value={1}>1 Star</option>
-                </select>
+            <h3>Reviews</h3>
+            <form
+                onSubmit={handleReviewSubmit}
+                style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "16px" }}
+            >
+                <label>
+                    Rating (1-5):{" "}
+                    <select value={rating} onChange={(e) => setRating(e.target.value)}>
+                        <option value={5}>5 Stars</option>
+                        <option value={4}>4 Stars</option>
+                        <option value={3}>3 Stars</option>
+                        <option value={2}>2 Stars</option>
+                        <option value={1}>1 Star</option>
+                    </select>
+                </label>
                 <textarea
-                    placeholder="Write your review..."
+                    placeholder="Write your review comment..."
+                    rows="3"
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
-                    rows={3}
                 />
                 <button type="submit">Submit Review</button>
             </form>
 
-            <div style={{ marginTop: "16px" }}>
-                {reviews.map((rev) => (
-                    <div key={rev.id} style={{ border: "1px solid #e0e0e0", padding: "10px", marginBottom: "8px" }}>
-                        <strong>{rev.reviewer}</strong> — <span>{rev.rating} / 5</span>
-                        <p style={{ margin: "4px 0 0 0" }}>{rev.comment}</p>
+            {reviewError && <p style={{ color: "red" }}>{reviewError}</p>}
+            {reviewSuccess && <p style={{ color: "green" }}>{reviewSuccess}</p>}
+
+            {reviews.length === 0 ? (
+                <p>No reviews yet.</p>
+            ) : (
+                reviews.map((rev, idx) => (
+                    <div
+                        key={rev.id || idx}
+                        style={{ borderBottom: "1px solid #eee", padding: "8px 0" }}
+                    >
+                        <p>
+                            <strong>{rev.reviewer || "Member"}</strong> — Rating: {rev.rating}/5
+                        </p>
+                        <p>{rev.comment}</p>
                     </div>
-                ))}
-            </div>
+                ))
+            )}
         </div>
     );
 }

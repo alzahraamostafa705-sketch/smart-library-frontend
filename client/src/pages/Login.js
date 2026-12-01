@@ -1,12 +1,14 @@
 import { useState } from "react";
+import { loginUser, setToken, setStoredUser } from "../services/api";
 
 export default function Login({ onLoginSuccess }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     setError("");
     setMessage("");
@@ -16,15 +18,21 @@ export default function Login({ onLoginSuccess }) {
       return;
     }
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
+    setLoading(true);
+    try {
+      const data = await loginUser({ email: email.trim(), password });
+      if (data.token) setToken(data.token);
+      if (data.user) setStoredUser(data.user);
 
-    if (onLoginSuccess) {
-      onLoginSuccess({ email, role: "Student" });
+      if (onLoginSuccess) {
+        onLoginSuccess(data.user || { email: email.trim() });
+      }
+      setMessage("Logged in successfully.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
-    setMessage("Logged in successfully.");
   };
 
   return (
@@ -43,7 +51,9 @@ export default function Login({ onLoginSuccess }) {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
-        <button type="submit">Login</button>
+        <button type="submit" disabled={loading}>
+          {loading ? "Logging in..." : "Login"}
+        </button>
       </form>
 
       {error && <p style={{ color: "red", marginTop: "10px" }}>{error}</p>}
