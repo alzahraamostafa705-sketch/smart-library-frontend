@@ -1,0 +1,78 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background-color: #f8fafc;
+    color: #0f172a;
+    line-height: 1.6;
+}
+
+/* شريط التنقل العلوي */
+nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 28px;
+    background-color: #ffffff;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+nav a {
+    text-decoration: none;
+    color: #334155;
+    font-weight: 500;
+    padding: 6px 10px;
+    border-radius: 6px;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+nav a:hover {
+    background-color: #f1f5f9;
+    color: #1d4ed8;
+}
+
+/* حاوية المحتوى الرئيسي */
+main,
+.container {
+    max-width: 1100px;
+    margin: 40px auto;
+    padding: 0 24px;
+}
+
+h1 {
+    font-size: 2.2rem;
+    color: #0f172a;
+    margin-bottom: 12px;
+}
+
+p {
+    color: #475569;
+    margin-bottom: 20px;
+}
+
+/* الأزرار والروابط المميزة */
+.btn,
+.browse-btn,
+a.button {
+    display: inline-block;
+    background-color: #2563eb;
+    color: #ffffff;
+    text-decoration: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn:hover,
+.browse-btn:hover,
+a.button:hover {
+    background-color: #1d4ed8;
+}
