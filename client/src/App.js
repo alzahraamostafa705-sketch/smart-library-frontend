@@ -11,6 +11,7 @@ import AddBook from "./pages/AddBook";
 import Cart from "./pages/Cart";
 import Reservations from "./pages/Reservations";
 import Loans from "./pages/Loans";
+import DatabaseRecords from "./pages/DatabaseRecords";
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() => getStoredUser());
@@ -52,6 +53,7 @@ export default function App() {
         <Link to="/">Home</Link>
         <Link to="/books">Books</Link>
         {isLibrarian && <Link to="/add-book">Add Book</Link>}
+        {isLibrarian && <Link to="/records">Database Records</Link>}
         {!isLibrarian && <Link to="/cart">Cart ({cartItems.length})</Link>}
         {currentUser && <Link to="/reservations">Reservations</Link>}
         {currentUser && (
@@ -90,6 +92,7 @@ export default function App() {
           element={<SingleItem onAddToCart={handleAddToCart} />}
         />
         <Route path="/add-book" element={<AddBook user={currentUser} />} />
+        <Route path="/records" element={<DatabaseRecords user={currentUser} />} />
         <Route
           path="/cart"
           element={
